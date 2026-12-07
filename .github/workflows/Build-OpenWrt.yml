@@ -250,6 +250,39 @@ jobs:
           "$GITHUB_WORKSPACE/$CONFIG_FILE" \
           "$GITHUB_WORKSPACE/$GENERAL_CONFIG_FILE"
 
+    - name: Prepare Rust Toolchain(准备Rust预编译工具链)
+      env:
+        RUST_TOOLCHAIN: "1.96.0"
+      run: |
+        set -euo pipefail
+
+        echo "===== 安装/检查 rustup ====="
+        if ! command -v rustup >/dev/null 2>&1; then
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+            | sh -s -- -y --profile minimal --default-toolchain "$RUST_TOOLCHAIN"
+        fi
+
+        export PATH="$HOME/.cargo/bin:$PATH"
+        rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+        rustup default "$RUST_TOOLCHAIN"
+
+        echo "===== Rust 版本 ====="
+        rustc --version
+        cargo --version
+
+        cd "$OPENWRT_PATH"
+
+        echo "===== 检查 OpenWrt Rust feed ====="
+        test -f feeds/packages/lang/rust/Makefile
+        test -f feeds/packages/lang/rust/rust-values.mk
+        grep -nE 'PKG_VERSION|HostBuild' feeds/packages/lang/rust/Makefile | head -20
+
+        echo "===== 执行 Rust 预编译接管脚本 ====="
+        chmod +x "$GITHUB_WORKSPACE/.github/scripts/prepare-rust.sh"
+        "$GITHUB_WORKSPACE/.github/scripts/prepare-rust.sh"
+
+        echo "===== Rust 预编译配置完成 ====="
+
     - name: Download DL Package(下载DL软件包)
       env:
         CONFIG_FILE: ${{ inputs.config_file }}
